@@ -50,6 +50,18 @@ describe('Page de gestion des voyages (#/x/<clé>)', () => {
     expect(screen.getByRole('article', { name: 'Anniversaire' })).toBeInTheDocument();
     expect(await api.getTripPreview(code)).toBeNull();
 
+    // Suppression d'un utilisateur après confirmation : Zoé était seule dans
+    // « Anniversaire », le voyage part avec son compte.
+    const zoeCard = within(screen.getByRole('region', { name: 'Utilisateurs' })).getByRole('article', { name: 'Zoé' });
+    await user.click(within(zoeCard).getByRole('button', { name: 'Supprimer' }));
+    dialog = screen.getByRole('alertdialog', { name: 'Supprimer le compte de Zoé\u00a0?' });
+    expect(dialog).toHaveTextContent('zoe@example.com');
+    expect(dialog).toHaveTextContent('1 voyage');
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+    expect(await screen.findByText('0 voyage')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Zoé' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Anniversaire' })).not.toBeInTheDocument();
+
     // L'adresse est mémorisée jusqu'à la déconnexion.
     await user.click(screen.getByRole('button', { name: 'Se déconnecter' }));
     expect(screen.getByRole('heading', { name: 'Accès réservé' })).toBeInTheDocument();

@@ -84,6 +84,8 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     leaveSeat: (token, code, legId) => rpc('leave_seat', { p_token: token, p_code: code, p_leg_id: legId }),
     adminListTrips: (key, email) => rpc<AdminTrip[]>('admin_list_trips', { p_key: key, p_email: email }),
     adminListUsers: (key, email) => rpc<AdminUser[]>('admin_list_users', { p_key: key, p_email: email }),
+    adminDeleteUser: (key, email, userEmail) =>
+      rpc('admin_delete_user', { p_key: key, p_email: email, p_user_email: userEmail }),
     adminDeleteTrip: (key, email, code) =>
       rpc('admin_delete_trip', { p_key: key, p_email: email, p_code: code }),
   };

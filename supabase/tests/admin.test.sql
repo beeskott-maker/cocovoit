@@ -84,6 +84,26 @@ begin
   assert (select e->>'name' from json_array_elements(lst) e where e->>'email' = 'ana@example.com') = 'Ana', 'nom d''Ana';
   assert (select (e->>'push')::boolean from json_array_elements(lst) e where e->>'email' = 'ana@example.com') = false, 'pas de notifications';
 
+  -- Suppression d'un utilisateur : protégée, puis Ana disparaît et son voyage passe à Zoé.
+  failed := false;
+  begin
+    perform admin_delete_user('cle-de-test', 'pirate@example.com', 'ana@example.com');
+  exception when sqlstate '42501' then failed := true;
+  end;
+  assert failed, 'suppression d''utilisateur avec une autre adresse';
+  failed := false;
+  begin
+    perform admin_delete_user('cle-de-test', 'admin@example.com', 'inconnu@example.com');
+  exception when sqlstate 'P0002' then failed := true;
+  end;
+  assert failed, 'utilisateur introuvable';
+  perform admin_delete_user('cle-de-test', 'admin@example.com', ' Ana@Example.com ');
+  lst := admin_list_users('cle-de-test', 'admin@example.com');
+  assert not exists (select 1 from json_array_elements(lst) e where e->>'email' = 'ana@example.com'), 'Ana supprimée';
+  assert (select (e->>'participants')::int from json_array_elements(admin_list_trips('cle-de-test', 'admin@example.com')) e
+          where e->>'code' = a->>'code') = 1, 'voyage A gardé avec Zoé';
+  assert get_trip_state(zoe, a->>'code')->'trip' is not null, 'Zoé garde le voyage A';
+
   perform admin_delete_trip('cle-de-test', 'admin@example.com', a->>'code');
   lst := admin_list_trips('cle-de-test', 'admin@example.com');
   assert not exists (select 1 from json_array_elements(lst) e where e->>'code' = a->>'code'), 'voyage A supprimé';

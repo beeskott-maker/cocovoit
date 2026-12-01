@@ -198,5 +198,6 @@ export interface Api {
   /** Gestion des voyages (page #/x/<clé>) : clé de l'URL + adresse email autorisée. */
   adminListTrips(key: string, email: string): Promise<AdminTrip[]>;
   adminListUsers(key: string, email: string): Promise<AdminUser[]>;
+  adminDeleteUser(key: string, email: string, userEmail: string): Promise<void>;
   adminDeleteTrip(key: string, email: string, code: string): Promise<void>;
 }

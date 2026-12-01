@@ -154,6 +154,25 @@ export function createLocalApi(
     if (phone === undefined) throw new ApiError('Numéro de téléphone invalide', 'invalid');
     return phone;
   }
+  // Comme _delete_account : voyages organisés transmis au participant arrivé le plus tôt
+  // (ou supprimés s'il n'y en a pas), puis voitures, places, participations et sessions.
+  function removeAccount(db: Db, acc: DbAccount) {
+    const mine = db.participants.filter((p) => p.accountId === acc.id);
+    for (const p of mine.filter((x) => x.isOrganizer)) {
+      const heir = db.participants.find((o) => o.tripId === p.tripId && o.id !== p.id);
+      if (heir) heir.isOrganizer = true;
+      else removeTrip(db, p.tripId);
+    }
+    const ids = new Set(mine.map((p) => p.id));
+    const carIds = new Set(db.cars.filter((c) => ids.has(c.driverId)).map((c) => c.id));
+    const legIds = new Set(db.legs.filter((l) => carIds.has(l.carId)).map((l) => l.id));
+    db.cars = db.cars.filter((c) => !carIds.has(c.id));
+    db.legs = db.legs.filter((l) => !legIds.has(l.id));
+    db.bookings = db.bookings.filter((b) => !legIds.has(b.legId) && !ids.has(b.participantId));
+    db.participants = db.participants.filter((p) => !ids.has(p.id));
+    db.sessions = db.sessions.filter((s) => s.accountId !== acc.id);
+    db.accounts = db.accounts.filter((a) => a.id !== acc.id);
+  }
   function requireAdmin(key: string, email: string) {
     if (key !== DEMO_ADMIN_KEY) throw new ApiError('Accès refusé', 'forbidden');
     if (email.trim().toLowerCase() !== DEMO_ADMIN_EMAIL) {
@@ -345,22 +364,7 @@ export function createLocalApi(
       if (email.trim().toLowerCase() !== me.email.trim().toLowerCase()) {
         throw new ApiError("Cet email n'est pas celui du compte", 'invalid');
       }
-      const mine = db.participants.filter((p) => p.accountId === me.id);
-      for (const p of mine.filter((x) => x.isOrganizer)) {
-        const heir = db.participants.find((o) => o.tripId === p.tripId && o.id !== p.id);
-        if (heir) heir.isOrganizer = true;
-        else removeTrip(db, p.tripId);
-      }
-      // Ses voitures (et leurs places), ses places, ses participations, ses sessions.
-      const ids = new Set(mine.map((p) => p.id));
-      const carIds = new Set(db.cars.filter((c) => ids.has(c.driverId)).map((c) => c.id));
-      const legIds = new Set(db.legs.filter((l) => carIds.has(l.carId)).map((l) => l.id));
-      db.cars = db.cars.filter((c) => !carIds.has(c.id));
-      db.legs = db.legs.filter((l) => !legIds.has(l.id));
-      db.bookings = db.bookings.filter((b) => !legIds.has(b.legId) && !ids.has(b.participantId));
-      db.participants = db.participants.filter((p) => !ids.has(p.id));
-      db.sessions = db.sessions.filter((s) => s.accountId !== me.id);
-      db.accounts = db.accounts.filter((a) => a.id !== me.id);
+      removeAccount(db, me);
       save(db);
     },
 
@@ -627,6 +631,16 @@ export function createLocalApi(
             push: false,
           };
         });
+    },
+
+    async adminDeleteUser(key, email, userEmail) {
+      await tick();
+      requireAdmin(key, email);
+      const db = load();
+      const acc = db.accounts.find((a) => a.email.toLowerCase() === userEmail.trim().toLowerCase());
+      if (!acc) throw new ApiError('Utilisateur introuvable', 'not_found');
+      removeAccount(db, acc);
+      save(db);
     },
 
     async adminDeleteTrip(key, email, code) {

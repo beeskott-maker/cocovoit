@@ -52,6 +52,8 @@ export function TripsAdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyCode, setBusyCode] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<AdminTrip | null>(null);
+  const [confirmingUser, setConfirmingUser] = useState<AdminUser | null>(null);
+  const [busyUser, setBusyUser] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
 
@@ -106,6 +108,20 @@ export function TripsAdminPage() {
     } finally {
       setConfirming(null);
       setBusyCode(null);
+      await load(email!);
+    }
+  }
+
+  async function removeUser(u: AdminUser) {
+    setBusyUser(u.email);
+    try {
+      await api.adminDeleteUser(key, email!, u.email);
+      setToast(`Compte de ${u.name} supprimé`);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Une erreur est survenue');
+    } finally {
+      setConfirmingUser(null);
+      setBusyUser(null);
       await load(email!);
     }
   }
@@ -173,6 +189,16 @@ export function TripsAdminPage() {
                     {u.push && ' · notifications activées'} · inscrit·e le {createdFormat.format(new Date(u.createdAt))}
                   </p>
                 </div>
+                <div className="admin-trip__actions">
+                  <button
+                    type="button"
+                    className="btn btn--danger"
+                    onClick={() => setConfirmingUser(u)}
+                    disabled={busyUser === u.email}
+                  >
+                    Supprimer
+                  </button>
+                </div>
               </article>
             ))}
           </section>
@@ -202,6 +228,24 @@ export function TripsAdminPage() {
             <li>🚗 {plural(confirming.cars, 'voiture')}</li>
           </ul>
           <p>Toutes ses données seront effacées et son lien d'invitation ne marchera plus. Cette action est irréversible.</p>
+        </ConfirmDialog>
+      )}
+      {confirmingUser && (
+        <ConfirmDialog
+          title={`Supprimer le compte de ${confirmingUser.name}\u00a0?`}
+          onConfirm={() => removeUser(confirmingUser)}
+          onCancel={() => setConfirmingUser(null)}
+        >
+          <ul className="confirm__list">
+            <li>✉️ {confirmingUser.email}</li>
+            <li>🧳 {plural(confirmingUser.trips, 'voyage')}</li>
+            <li>🚗 {plural(confirmingUser.cars, 'voiture')}</li>
+          </ul>
+          <p>
+            Les voyages organisés par {confirmingUser.name} passent au participant arrivé le plus tôt ; un voyage où{' '}
+            {confirmingUser.name} est seul·e est supprimé. Ses voitures et ses places sont retirées. Cette action est
+            irréversible.
+          </p>
         </ConfirmDialog>
       )}
       {toast && <Toast message={toast} onDone={hideToast} />}
