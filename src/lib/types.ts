@@ -49,6 +49,20 @@ export interface AdminTrip extends TripPreview {
   cars: number;
 }
 
+export interface AdminUser {
+  name: string;
+  email: string;
+  phone: string | null;
+  /** ISO 8601 */
+  createdAt: string;
+  /** Voyages rejoints ou créés. */
+  trips: number;
+  /** Voitures proposées. */
+  cars: number;
+  /** Notifications activées sur au moins un appareil. */
+  push: boolean;
+}
+
 export interface NewTrip {
   name: string;
   destination: string;
@@ -183,5 +197,6 @@ export interface Api {
   pushUnsubscribe(token: string, endpoint: string): Promise<void>;
   /** Gestion des voyages (page #/x/<clé>) : clé de l'URL + adresse email autorisée. */
   adminListTrips(key: string, email: string): Promise<AdminTrip[]>;
+  adminListUsers(key: string, email: string): Promise<AdminUser[]>;
   adminDeleteTrip(key: string, email: string, code: string): Promise<void>;
 }

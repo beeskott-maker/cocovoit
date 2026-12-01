@@ -30,6 +30,8 @@ interface DbAccount {
   email: string;
   name: string;
   phone?: string | null;
+  /** Date d'inscription (ms) ; absente des anciennes bases démo. */
+  createdAt?: number;
 }
 interface DbSession {
   token: string;
@@ -166,7 +168,7 @@ export function createLocalApi(
       const email = `${key}@example.com`;
       let a = db.accounts.find((x) => x.email === email);
       if (!a) {
-        a = { id: newId(), email, name, phone: DEMO_PHONES[key] ?? null };
+        a = { id: newId(), email, name, phone: DEMO_PHONES[key] ?? null, createdAt: now() };
         db.accounts.push(a);
       }
       accountIds[key] = a.id;
@@ -247,7 +249,7 @@ export function createLocalApi(
           return { status: 'verification_sent', request: v.id, email: v.email };
         }
         if (!name?.trim()) return { status: 'needs_name' };
-        found = { id: newId(), email: email.trim(), name: name.trim(), phone: checkPhone(phone) };
+        found = { id: newId(), email: email.trim(), name: name.trim(), phone: checkPhone(phone), createdAt: now() };
         db.accounts.push(found);
         // Environnement de test : chaque nouveau compte a ses voyages de démo.
         if (options.seedDemo) seed(db, found.id);
@@ -605,6 +607,26 @@ export function createLocalApi(
           participants: db.participants.filter((p) => p.tripId === t.id).length,
           cars: db.cars.filter((c) => c.tripId === t.id).length,
         }));
+    },
+
+    async adminListUsers(key, email) {
+      await tick();
+      requireAdmin(key, email);
+      const db = load();
+      return [...db.accounts]
+        .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+        .map((a) => {
+          const mine = db.participants.filter((p) => p.accountId === a.id);
+          return {
+            name: a.name,
+            email: a.email,
+            phone: a.phone ?? null,
+            createdAt: new Date(a.createdAt ?? 0).toISOString(),
+            trips: mine.length,
+            cars: db.cars.filter((c) => mine.some((p) => p.id === c.driverId)).length,
+            push: false,
+          };
+        });
     },
 
     async adminDeleteTrip(key, email, code) {

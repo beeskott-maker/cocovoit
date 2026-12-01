@@ -2936,3 +2936,16 @@ body::before {
   z-index: 15; /* sous les pop-ins et panneaux (20 et plus) */
   pointer-events: none;
 }
+
+/* --- Page de gestion : utilisateurs --- */
+.admin-users {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 24px;
+}
+.admin-users__title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

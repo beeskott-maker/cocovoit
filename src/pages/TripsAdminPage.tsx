@@ -9,7 +9,8 @@ import { useApi } from '../lib/api';
 import { storageKey } from '../lib/env';
 import { formatTripDates, isEmail } from '../lib/format';
 import { AUTH_TITLE, useDocumentTitle } from '../lib/useDocumentTitle';
-import { ApiError, type AdminTrip } from '../lib/types';
+import { formatPhone } from '../lib/phone';
+import { ApiError, type AdminTrip, type AdminUser } from '../lib/types';
 import { NotFoundPage } from './NotFoundPage';
 import { Loading } from '../components/Delight';
 
@@ -36,7 +37,7 @@ function writeEmail(email: string | null) {
 }
 
 /**
- * Liste de tous les voyages, avec ouverture et suppression.
+ * Liste de tous les voyages, avec ouverture et suppression, puis des utilisateurs.
  * Servie à l'URL #/x/<clé> : sans la bonne clé, on voit « Lien introuvable ».
  * Avec la bonne clé, il faut aussi saisir l'adresse email autorisée, vérifiée
  * par la base à chaque appel.
@@ -46,6 +47,7 @@ export function TripsAdminPage() {
   const api = useApi();
   const [email, setEmail] = useState<string | null>(null);
   const [trips, setTrips] = useState<AdminTrip[] | null>(null);
+  const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyCode, setBusyCode] = useState<string | null>(null);
@@ -56,7 +58,12 @@ export function TripsAdminPage() {
   const load = useCallback(
     async (candidate: string): Promise<LoadResult> => {
       try {
-        setTrips(await api.adminListTrips(key, candidate));
+        const [allTrips, allUsers] = await Promise.all([
+          api.adminListTrips(key, candidate),
+          api.adminListUsers(key, candidate),
+        ]);
+        setTrips(allTrips);
+        setUsers(allUsers);
         setEmail(candidate);
         writeEmail(candidate);
         setError(null);
@@ -147,6 +154,29 @@ export function TripsAdminPage() {
             </div>
           </article>
         ))}
+        {users && (
+          <section className="admin-users" aria-labelledby="admin-users-title">
+            <div className="admin-users__title">
+              <h2 id="admin-users-title" className="display-small">
+                Utilisateurs
+              </h2>
+              <p className="body-medium">{plural(users.length, 'utilisateur')}</p>
+            </div>
+            {users.map((u) => (
+              <article key={u.email} className="admin-trip" aria-label={u.name}>
+                <div className="admin-trip__infos">
+                  <h3 className="title-large">{u.name}</h3>
+                  <p className="body-medium">{u.email}</p>
+                  {u.phone && <p className="body-medium">{formatPhone(u.phone)}</p>}
+                  <p className="body-medium">
+                    {plural(u.trips, 'voyage')} · {plural(u.cars, 'voiture')}
+                    {u.push && ' · notifications activées'} · inscrit·e le {createdFormat.format(new Date(u.createdAt))}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
       </main>
       <footer className="trip-footer body-medium">
         <span>
@@ -159,6 +189,7 @@ export function TripsAdminPage() {
             writeEmail(null);
             setEmail(null);
             setTrips(null);
+            setUsers(null);
           }}
         >
           Se déconnecter

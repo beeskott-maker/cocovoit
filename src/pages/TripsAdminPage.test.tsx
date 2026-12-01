@@ -25,6 +25,12 @@ describe('Page de gestion des voyages (#/x/<clé>)', () => {
     expect(within(we).getByText(/2 participants · 1 voiture/)).toBeInTheDocument();
     expect(within(we).getByRole('link', { name: 'Ouvrir' })).toHaveAttribute('href', `/j/${code}`);
 
+    // Utilisateurs : email, nombre de voyages et de voitures.
+    const users = screen.getByRole('region', { name: 'Utilisateurs' });
+    const zoe = within(users).getByRole('article', { name: 'Zoé' });
+    expect(zoe).toHaveTextContent('zoe@example.com');
+    expect(zoe).toHaveTextContent('1 voyage · 0 voiture · inscrit·e le');
+
     // Annulation : rien n'est supprimé.
     await user.click(within(we).getByRole('button', { name: 'Supprimer' }));
     let dialog = screen.getByRole('alertdialog', { name: 'Supprimer « WE dans le Beaujolais » ?' });

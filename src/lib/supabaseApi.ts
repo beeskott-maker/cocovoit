@@ -1,5 +1,5 @@
 import { createClient, type PostgrestError } from '@supabase/supabase-js';
-import { ApiError, type Account, type AccountDeletionPreview, type AdminTrip, type EmailVerification, type EmailVerificationStatus, type Api, type LoginResult, type MyTrip, type TripPreview, type TripState } from './types';
+import { ApiError, type Account, type AccountDeletionPreview, type AdminTrip, type AdminUser, type EmailVerification, type EmailVerificationStatus, type Api, type LoginResult, type MyTrip, type TripPreview, type TripState } from './types';
 
 function toApiError(error: PostgrestError): ApiError {
   switch (error.code) {
@@ -83,6 +83,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     takeSeat: (token, code, legId) => rpc('take_seat', { p_token: token, p_code: code, p_leg_id: legId }),
     leaveSeat: (token, code, legId) => rpc('leave_seat', { p_token: token, p_code: code, p_leg_id: legId }),
     adminListTrips: (key, email) => rpc<AdminTrip[]>('admin_list_trips', { p_key: key, p_email: email }),
+    adminListUsers: (key, email) => rpc<AdminUser[]>('admin_list_users', { p_key: key, p_email: email }),
     adminDeleteTrip: (key, email, code) =>
       rpc('admin_delete_trip', { p_key: key, p_email: email, p_code: code }),
   };

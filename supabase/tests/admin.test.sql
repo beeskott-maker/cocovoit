@@ -66,6 +66,24 @@ begin
   assert (select count(*) from json_array_elements(lst) e where e->>'code' in (a->>'code', b->>'code')) = 2, 'deux voyages listés';
   assert (select (e->>'participants')::int from json_array_elements(lst) e where e->>'code' = a->>'code') = 2, 'participants comptés';
 
+  -- Utilisateurs : mêmes protections, comptes avec leurs voyages.
+  failed := false;
+  begin
+    perform admin_list_users('mauvaise-cle', 'admin@example.com');
+  exception when sqlstate '28000' then failed := true;
+  end;
+  assert failed, 'utilisateurs avec mauvaise clé';
+  failed := false;
+  begin
+    perform admin_list_users('cle-de-test', 'pirate@example.com');
+  exception when sqlstate '42501' then failed := true;
+  end;
+  assert failed, 'utilisateurs avec une autre adresse';
+  lst := admin_list_users('cle-de-test', 'admin@example.com');
+  assert (select (e->>'trips')::int from json_array_elements(lst) e where e->>'email' = 'zoe@example.com') = 1, 'voyages de Zoé comptés';
+  assert (select e->>'name' from json_array_elements(lst) e where e->>'email' = 'ana@example.com') = 'Ana', 'nom d''Ana';
+  assert (select (e->>'push')::boolean from json_array_elements(lst) e where e->>'email' = 'ana@example.com') = false, 'pas de notifications';
+
   perform admin_delete_trip('cle-de-test', 'admin@example.com', a->>'code');
   lst := admin_list_trips('cle-de-test', 'admin@example.com');
   assert not exists (select 1 from json_array_elements(lst) e where e->>'code' = a->>'code'), 'voyage A supprimé';
