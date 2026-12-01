@@ -199,5 +199,11 @@ export interface Api {
   adminListTrips(key: string, email: string): Promise<AdminTrip[]>;
   adminListUsers(key: string, email: string): Promise<AdminUser[]>;
   adminDeleteUser(key: string, email: string, userEmail: string): Promise<void>;
+  /** Session vérifiée de l'administrateur (lien du pied de page de Mes voyages). */
+  isAdmin(token: string): Promise<boolean>;
+  adminSessionTrips(token: string): Promise<AdminTrip[]>;
+  adminSessionUsers(token: string): Promise<AdminUser[]>;
+  adminSessionDeleteTrip(token: string, code: string): Promise<void>;
+  adminSessionDeleteUser(token: string, userEmail: string): Promise<void>;
   adminDeleteTrip(key: string, email: string, code: string): Promise<void>;
 }

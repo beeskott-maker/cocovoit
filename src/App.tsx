@@ -37,6 +37,7 @@ export function AppRoutes() {
           <Route path="/t/:code/voiture" element={<CarFormPage />} />
           <Route path="/t/:code/voiture/:carId" element={<CarFormPage />} />
           <Route path="/x/:key" element={<TripsAdminPage />} />
+          <Route path="/admin" element={<TripsAdminPage session />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </div>

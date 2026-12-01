@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { DEMO_ADMIN_EMAIL, DEMO_ADMIN_KEY } from '../lib/localApi';
-import { createTestApi, loginAs, renderApp, seedTrip } from '../test/renderApp';
+import { createTestApi, loginAs, renderApp, seedTrip, signIn } from '../test/renderApp';
 
 describe('Page de gestion des voyages (#/x/<clé>)', () => {
   it('liste les voyages, permet de les ouvrir et de les supprimer après confirmation', async () => {
@@ -92,5 +92,43 @@ describe('Page de gestion des voyages (#/x/<clé>)', () => {
     renderApp('/x/mauvaise-cle', api);
     expect(await screen.findByRole('heading', { name: 'Ce voyage est tombé du cocotier !' })).toBeInTheDocument();
     expect(screen.queryByText('WE dans le Beaujolais')).not.toBeInTheDocument();
+  });
+});
+
+describe('Gestion depuis le pied de page de Mes voyages (#/admin)', () => {
+  /** Connexion de l'administrateur après le lien de vérification : session vérifiée. */
+  async function adminSession(api: ReturnType<typeof createTestApi>): Promise<string> {
+    const sent = await api.login(DEMO_ADMIN_EMAIL);
+    if (sent.status !== 'verification_sent') throw new Error('lien attendu');
+    await api.verifyEmail((await api.demoVerificationToken!(sent.request))!);
+    const res = await api.login(DEMO_ADMIN_EMAIL, 'Admin', null, sent.request);
+    if (res.status !== 'ok') throw new Error('login');
+    return res.token;
+  }
+
+  it("affiche le lien « Administration » et la gestion pour l'administrateur vérifié", async () => {
+    const api = createTestApi({ emailVerification: true });
+    signIn(await adminSession(api));
+    const { user } = renderApp('/voyages', api);
+    await user.click(await screen.findByRole('link', { name: 'Administration' }));
+    expect(await screen.findByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Mon email')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Retour à Mes voyages' })).toHaveAttribute('href', '/voyages');
+  });
+
+  it("n'affiche ni le lien ni la gestion pour un autre compte", async () => {
+    const api = createTestApi();
+    signIn(await loginAs(api, 'zoe@example.com', 'Zoé'));
+    renderApp('/voyages', api);
+    expect(await screen.findByText('Connecté·e en tant que Zoé')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument();
+  });
+
+  it("refuse l'administrateur connecté sans le lien de vérification", async () => {
+    const api = createTestApi();
+    signIn(await loginAs(api, DEMO_ADMIN_EMAIL, 'Admin'));
+    renderApp('/admin', api);
+    expect(await screen.findByRole('heading', { name: 'Ce voyage est tombé du cocotier !' })).toBeInTheDocument();
+    expect(screen.queryByText('Utilisateurs')).not.toBeInTheDocument();
   });
 });

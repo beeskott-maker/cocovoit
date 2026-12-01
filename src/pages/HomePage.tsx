@@ -64,6 +64,18 @@ function Home({ token }: { token: string }) {
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
+  // Lien « Administration » : session vérifiée de l'administrateur seulement.
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.isAdmin(token).then(
+      (yes) => alive && setAdmin(yes),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [api, token]);
   // « Mes voyages » : les voyages du compte, lus en base.
   const [myTrips, setMyTrips] = useState<MyTrip[] | null>(null);
   useEffect(() => {
@@ -216,6 +228,11 @@ function Home({ token }: { token: string }) {
       {auth.status === 'connected' && (
         <footer className="trip-footer body-medium">
           <span>Connecté·e en tant que {auth.account.name}</span>
+          {admin && (
+            <Link className="link-btn" to="/admin">
+              Administration
+            </Link>
+          )}
           <button type="button" className="link-btn" onClick={() => void logout().then(() => navigate('/'))}>
             Déconnexion
           </button>

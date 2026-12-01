@@ -33,8 +33,11 @@ interface Props {
   disabled?: boolean;
   /** Reprise à une étape donnée (page du lien de vérification). */
   start?: { step: Step; email: string };
-  /** Après l'email : connecté, nom à demander, ou lien de vérification envoyé. */
-  onEmail: (email: string) => Promise<LoginOutcome>;
+  /**
+   * Après l'email : connecté, nom à demander, ou lien de vérification envoyé.
+   * `request` : adresse vérifiée par le lien (compte existant, ex. administrateur).
+   */
+  onEmail: (email: string, request?: string) => Promise<LoginOutcome>;
   onName: (email: string, name: string, phone: string | null, request?: string) => Promise<void>;
 }
 
@@ -58,6 +61,19 @@ export function IdentityForm({ title, intro, disabled, start, onEmail, onName }:
       else if (typeof res === 'object') setStep({ kind: 'sent', request: res.request });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Une erreur est survenue');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Lien cliqué : connexion directe si le compte existe, sinon nom et téléphone.
+  async function afterVerified(request: string) {
+    setBusy(true);
+    try {
+      const res = await onEmail(email.trim(), request);
+      if (res !== 'done') setStep({ kind: 'name', request });
+    } catch {
+      setStep({ kind: 'name', request });
     } finally {
       setBusy(false);
     }
@@ -89,7 +105,7 @@ export function IdentityForm({ title, intro, disabled, start, onEmail, onName }:
           <h1 className="verify__title">C'est vérifié !</h1>
           <p className="verify__text">Ton adresse est confirmée. Il ne reste qu'à te présenter.</p>
           <div className="verify__actions">
-            <button type="button" className="btn btn--primary" onClick={() => setStep({ kind: 'name', request: step.request })} autoFocus>
+            <button type="button" className="btn btn--primary" onClick={() => void afterVerified(step.request)} disabled={busy} autoFocus>
               Continuer
             </button>
           </div>

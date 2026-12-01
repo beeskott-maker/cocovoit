@@ -86,6 +86,12 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     adminListUsers: (key, email) => rpc<AdminUser[]>('admin_list_users', { p_key: key, p_email: email }),
     adminDeleteUser: (key, email, userEmail) =>
       rpc('admin_delete_user', { p_key: key, p_email: email, p_user_email: userEmail }),
+    isAdmin: (token) => rpc<boolean>('is_admin', { p_token: token }),
+    adminSessionTrips: (token) => rpc<AdminTrip[]>('admin_session_trips', { p_token: token }),
+    adminSessionUsers: (token) => rpc<AdminUser[]>('admin_session_users', { p_token: token }),
+    adminSessionDeleteTrip: (token, code) => rpc('admin_session_delete_trip', { p_token: token, p_code: code }),
+    adminSessionDeleteUser: (token, userEmail) =>
+      rpc('admin_session_delete_user', { p_token: token, p_user_email: userEmail }),
     adminDeleteTrip: (key, email, code) =>
       rpc('admin_delete_trip', { p_key: key, p_email: email, p_code: code }),
   };

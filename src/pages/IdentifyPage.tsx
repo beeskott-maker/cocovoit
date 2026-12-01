@@ -21,7 +21,7 @@ export function IdentifyPage() {
       title="Qui es-tu ?"
       intro="Connecte-toi avec ton email. Si c'est ta première fois, on t'enverra un lien pour le confirmer."
       disabled={auth.status === 'loading'}
-      onEmail={(email) => login(email, undefined, undefined, null, target)}
+      onEmail={(email, request) => login(email, undefined, undefined, request ?? null, target)}
       onName={async (email, name, phone, request) => {
         await login(email, name, phone, request);
         navigate(target, { replace: true });

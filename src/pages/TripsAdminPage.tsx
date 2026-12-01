@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TextField } from '../components/TextField';
 import { Toast } from '../components/Toast';
 import { useApi } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { storageKey } from '../lib/env';
 import { formatTripDates, isEmail } from '../lib/format';
 import { AUTH_TITLE, useDocumentTitle } from '../lib/useDocumentTitle';
@@ -41,10 +42,15 @@ function writeEmail(email: string | null) {
  * Servie à l'URL #/x/<clé> : sans la bonne clé, on voit « Lien introuvable ».
  * Avec la bonne clé, il faut aussi saisir l'adresse email autorisée, vérifiée
  * par la base à chaque appel.
+ * Avec `session` (#/admin, lien du pied de page de Mes voyages) : ni clé ni
+ * email, la base vérifie que la session est celle de l'administrateur, ouverte
+ * après le lien de vérification.
  */
-export function TripsAdminPage() {
+export function TripsAdminPage({ session = false }: { session?: boolean }) {
   const { key = '' } = useParams();
   const api = useApi();
+  const { auth } = useAuth();
+  const token = auth.status === 'connected' ? auth.token : null;
   const [email, setEmail] = useState<string | null>(null);
   const [trips, setTrips] = useState<AdminTrip[] | null>(null);
   const [users, setUsers] = useState<AdminUser[] | null>(null);
@@ -60,14 +66,15 @@ export function TripsAdminPage() {
   const load = useCallback(
     async (candidate: string): Promise<LoadResult> => {
       try {
-        const [allTrips, allUsers] = await Promise.all([
-          api.adminListTrips(key, candidate),
-          api.adminListUsers(key, candidate),
-        ]);
+        const [allTrips, allUsers] = session
+          ? await Promise.all([api.adminSessionTrips(token!), api.adminSessionUsers(token!)])
+          : await Promise.all([api.adminListTrips(key, candidate), api.adminListUsers(key, candidate)]);
         setTrips(allTrips);
         setUsers(allUsers);
-        setEmail(candidate);
-        writeEmail(candidate);
+        if (!session) {
+          setEmail(candidate);
+          writeEmail(candidate);
+        }
         setError(null);
         return 'ok';
       } catch (err) {
@@ -84,45 +91,52 @@ export function TripsAdminPage() {
         return 'error';
       }
     },
-    [api, key],
+    [api, key, session, token],
   );
 
   // Au chargement : la clé est vérifiée en premier (mauvaise clé → « Lien
   // introuvable »), puis l'adresse mémorisée si elle existe.
   const [checked, setChecked] = useState(false);
   useEffect(() => {
-    void load(readEmail()).then(() => setChecked(true));
-  }, [load]);
+    if (session && auth.status === 'loading') return;
+    if (session && !token) {
+      setForbidden(true);
+      return;
+    }
+    void load(session ? '' : readEmail()).then(() => setChecked(true));
+  }, [load, session, auth.status, token]);
 
   if (forbidden) return <NotFoundPage />;
   if (!checked) return <Loading />;
-  if (!email) return <EmailLogin onSubmit={load} />;
+  if (!session && !email) return <EmailLogin onSubmit={load} />;
 
   async function remove(trip: AdminTrip) {
     setBusyCode(trip.code);
     try {
-      await api.adminDeleteTrip(key, email!, trip.code);
+      if (session) await api.adminSessionDeleteTrip(token!, trip.code);
+      else await api.adminDeleteTrip(key, email!, trip.code);
       setToast(`« ${trip.name} » supprimé`);
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Une erreur est survenue');
     } finally {
       setConfirming(null);
       setBusyCode(null);
-      await load(email!);
+      await load(email ?? '');
     }
   }
 
   async function removeUser(u: AdminUser) {
     setBusyUser(u.email);
     try {
-      await api.adminDeleteUser(key, email!, u.email);
+      if (session) await api.adminSessionDeleteUser(token!, u.email);
+      else await api.adminDeleteUser(key, email!, u.email);
       setToast(`Compte de ${u.name} supprimé`);
     } catch (err) {
       setToast(err instanceof Error ? err.message : 'Une erreur est survenue');
     } finally {
       setConfirmingUser(null);
       setBusyUser(null);
-      await load(email!);
+      await load(email ?? '');
     }
   }
 
@@ -204,23 +218,31 @@ export function TripsAdminPage() {
           </section>
         )}
       </main>
-      <footer className="trip-footer body-medium">
-        <span>
-          Connecté·e avec <strong>{email}</strong>
-        </span>
-        <button
-          type="button"
-          className="link-btn"
-          onClick={() => {
-            writeEmail(null);
-            setEmail(null);
-            setTrips(null);
-            setUsers(null);
-          }}
-        >
-          Se déconnecter
-        </button>
-      </footer>
+      {session ? (
+        <footer className="trip-footer body-medium">
+          <Link className="link-btn" to="/voyages">
+            Retour à Mes voyages
+          </Link>
+        </footer>
+      ) : (
+        <footer className="trip-footer body-medium">
+          <span>
+            Connecté·e avec <strong>{email}</strong>
+          </span>
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => {
+              writeEmail(null);
+              setEmail(null);
+              setTrips(null);
+              setUsers(null);
+            }}
+          >
+            Se déconnecter
+          </button>
+        </footer>
+      )}
       {confirming && (
         <ConfirmDialog title={`Supprimer « ${confirming.name} » ?`} onConfirm={() => remove(confirming)} onCancel={() => setConfirming(null)}>
           <ul className="confirm__list">

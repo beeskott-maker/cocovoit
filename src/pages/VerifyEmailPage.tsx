@@ -48,7 +48,7 @@ export function VerifyEmailPage() {
       <IdentityForm
         title="Bienvenue !"
         start={{ step: { kind: 'name', request: result.request }, email: result.email }}
-        onEmail={(email) => login(email, undefined, undefined, null, result.next)}
+        onEmail={(email, request) => login(email, undefined, undefined, request ?? null, result.next)}
         onName={async (email, name, phone, request) => {
           await login(email, name, phone, request);
           navigate(safeNext(result.next), { replace: true });
@@ -63,7 +63,7 @@ export function VerifyEmailPage() {
     <IdentityForm
       title="Qui es-tu ?"
       start={{ step: { kind: 'expired' }, email }}
-      onEmail={(e) => login(e, undefined, undefined, null, next)}
+      onEmail={(e, request) => login(e, undefined, undefined, request ?? null, next)}
       onName={async (e, name, phone, request) => {
         await login(e, name, phone, request);
         navigate(safeNext(next), { replace: true });

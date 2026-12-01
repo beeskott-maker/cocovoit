@@ -3,6 +3,7 @@ import {
   type Api,
   type CarInput,
   type Direction,
+  type LoginResult,
   type NewTrip,
   type TripState,
 } from './types';
@@ -36,6 +37,8 @@ interface DbAccount {
 interface DbSession {
   token: string;
   accountId: string;
+  /** Ouverte après le lien de vérification (accès à la gestion pour l'administrateur). */
+  verified?: boolean;
 }
 interface DbParticipant {
   id: string;
@@ -173,9 +176,19 @@ export function createLocalApi(
     db.sessions = db.sessions.filter((s) => s.accountId !== acc.id);
     db.accounts = db.accounts.filter((a) => a.id !== acc.id);
   }
+  const isDemoAdmin = (email: string) => email.trim().toLowerCase() === DEMO_ADMIN_EMAIL;
+  // Comme is_admin : session ouverte après le lien de vérification, adresse administrateur.
+  function adminSession(db: Db, token: string): boolean {
+    const session = db.sessions.find((s) => s.token === token);
+    const acc = session && db.accounts.find((a) => a.id === session.accountId);
+    return !!(session?.verified && acc && isDemoAdmin(acc.email));
+  }
+  function requireAdminSession(db: Db, token: string) {
+    if (!adminSession(db, token)) throw new ApiError('Accès refusé', 'forbidden');
+  }
   function requireAdmin(key: string, email: string) {
     if (key !== DEMO_ADMIN_KEY) throw new ApiError('Accès refusé', 'forbidden');
-    if (email.trim().toLowerCase() !== DEMO_ADMIN_EMAIL) {
+    if (!isDemoAdmin(email)) {
       throw new ApiError('Adresse email non autorisée', 'unauthorized_email');
     }
   }
@@ -247,26 +260,29 @@ export function createLocalApi(
       await tick();
       const db = load();
       let found = db.accounts.find((a) => a.email.toLowerCase() === email.trim().toLowerCase());
+      // Comme la fonction SQL login : lien de vérification pour une adresse inconnue,
+      // et à chaque connexion pour l'adresse administrateur.
+      const same = (v: DbVerification) => v.email.toLowerCase() === email.trim().toLowerCase();
+      const list = (db.verifications ??= []);
+      const proof = list.find((v) => v.id === request && same(v) && v.verifiedAt && v.expiresAt > Date.now());
+      const sendLink = (): LoginResult => {
+        const recent = list.find((v) => same(v) && !v.verifiedAt && v.expiresAt > Date.now() && Date.now() - v.createdAt < 60_000);
+        if (recent) return { status: 'verification_sent', request: recent.id, email: recent.email };
+        const v: DbVerification = {
+          id: newId(),
+          email: email.trim(),
+          token: newId().replace(/-/g, ''),
+          next: next?.startsWith('/') && !next.startsWith('//') ? next : null,
+          createdAt: Date.now(),
+          expiresAt: Date.now() + 24 * 3600_000,
+        };
+        list.push(v);
+        save(db);
+        return { status: 'verification_sent', request: v.id, email: v.email };
+      };
+      if (found && options.emailVerification && !proof && isDemoAdmin(found.email)) return sendLink();
       if (!found) {
-        // Comme la fonction SQL login : adresse inconnue, lien de vérification d'abord.
-        const same = (v: DbVerification) => v.email.toLowerCase() === email.trim().toLowerCase();
-        const list = (db.verifications ??= []);
-        const proof = list.find((v) => v.id === request && same(v) && v.verifiedAt && v.expiresAt > Date.now());
-        if (options.emailVerification && !proof) {
-          const recent = list.find((v) => same(v) && !v.verifiedAt && v.expiresAt > Date.now() && Date.now() - v.createdAt < 60_000);
-          if (recent) return { status: 'verification_sent', request: recent.id, email: recent.email };
-          const v: DbVerification = {
-            id: newId(),
-            email: email.trim(),
-            token: newId().replace(/-/g, ''),
-            next: next?.startsWith('/') && !next.startsWith('//') ? next : null,
-            createdAt: Date.now(),
-            expiresAt: Date.now() + 24 * 3600_000,
-          };
-          list.push(v);
-          save(db);
-          return { status: 'verification_sent', request: v.id, email: v.email };
-        }
+        if (options.emailVerification && !proof) return sendLink();
         if (!name?.trim()) return { status: 'needs_name' };
         found = { id: newId(), email: email.trim(), name: name.trim(), phone: checkPhone(phone), createdAt: now() };
         db.accounts.push(found);
@@ -274,7 +290,7 @@ export function createLocalApi(
         if (options.seedDemo) seed(db, found.id);
       }
       const token = newId();
-      db.sessions.push({ token, accountId: found.id });
+      db.sessions.push({ token, accountId: found.id, verified: !!proof });
       save(db);
       return { status: 'ok', token, account: toAccount(found) };
     },
@@ -641,6 +657,31 @@ export function createLocalApi(
       if (!acc) throw new ApiError('Utilisateur introuvable', 'not_found');
       removeAccount(db, acc);
       save(db);
+    },
+
+    async isAdmin(token) {
+      await tick();
+      return adminSession(load(), token);
+    },
+
+    async adminSessionTrips(token) {
+      requireAdminSession(load(), token);
+      return this.adminListTrips(DEMO_ADMIN_KEY, DEMO_ADMIN_EMAIL);
+    },
+
+    async adminSessionUsers(token) {
+      requireAdminSession(load(), token);
+      return this.adminListUsers(DEMO_ADMIN_KEY, DEMO_ADMIN_EMAIL);
+    },
+
+    async adminSessionDeleteTrip(token, code) {
+      requireAdminSession(load(), token);
+      return this.adminDeleteTrip(DEMO_ADMIN_KEY, DEMO_ADMIN_EMAIL, code);
+    },
+
+    async adminSessionDeleteUser(token, userEmail) {
+      requireAdminSession(load(), token);
+      return this.adminDeleteUser(DEMO_ADMIN_KEY, DEMO_ADMIN_EMAIL, userEmail);
     },
 
     async adminDeleteTrip(key, email, code) {

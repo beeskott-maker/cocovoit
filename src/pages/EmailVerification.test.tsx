@@ -1,4 +1,5 @@
 import { act, screen } from '@testing-library/react';
+import { DEMO_ADMIN_EMAIL } from '../lib/localApi';
 import type { Api } from '../lib/types';
 import { createTestApi, renderApp } from '../test/renderApp';
 
@@ -53,6 +54,24 @@ describe("Vérification de l'email", () => {
     await user.type(await screen.findByLabelText('Mon nom'), 'Léa');
     await user.click(screen.getByRole('button', { name: "C'est parti" }));
     expect(await screen.findByRole('heading', { name: 'Créer un voyage' })).toBeInTheDocument();
+  });
+
+  it("adresse administrateur : lien à chaque connexion, puis accès à l'administration", async () => {
+    const api = createTestApi({ emailVerification: true });
+    await verifiedLogin(api, DEMO_ADMIN_EMAIL, 'Admin');
+    const { user } = renderApp('/identification', api);
+    await user.type(await screen.findByLabelText('Mon email'), DEMO_ADMIN_EMAIL);
+    await user.click(screen.getByRole('button', { name: 'Suivant' }));
+    expect(await screen.findByRole('heading', { name: 'Vérifie tes emails' })).toBeInTheDocument();
+
+    // L'autre appareil ouvre le lien : connexion directe, sans redemander le nom.
+    const sent = await api.login(DEMO_ADMIN_EMAIL);
+    if (sent.status !== 'verification_sent') throw new Error(sent.status);
+    await api.verifyEmail((await api.demoVerificationToken!(sent.request))!);
+    expect(await screen.findByRole('heading', { name: "C'est vérifié !" }, { timeout: 5000 })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    expect(await screen.findByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/admin');
+    expect(screen.queryByLabelText('Mon nom')).not.toBeInTheDocument();
   });
 
   it('adresse connue : connexion directe, sans email', async () => {
