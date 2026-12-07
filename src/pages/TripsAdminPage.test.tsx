@@ -21,8 +21,18 @@ describe('Page de gestion des voyages (#/x/<clé>)', () => {
 
     expect(await screen.findByText('2 voyages')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Créer un voyage' })).toHaveAttribute('href', '/voyages?creer=1');
-    const we = screen.getByRole('article', { name: 'WE dans le Beaujolais' });
-    expect(within(we).getByText(/2 participants · 1 voiture/)).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+      'Voyage',
+      'Dates',
+      'Destination',
+      'Participants',
+      'Voitures',
+      'Créé le',
+      'Actions',
+    ]);
+    const we = screen.getByRole('row', { name: 'WE dans le Beaujolais' });
+    expect(within(we).getAllByRole('cell').map((c) => c.textContent).slice(2, 4)).toEqual(['2', '1']);
     expect(within(we).getByRole('link', { name: 'Ouvrir' })).toHaveAttribute('href', `/j/${code}`);
 
     // Utilisateurs : email, nombre de voyages et de voitures.
@@ -38,7 +48,7 @@ describe('Page de gestion des voyages (#/x/<clé>)', () => {
     expect(dialog).toHaveTextContent('1 voiture');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'WE dans le Beaujolais' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: 'WE dans le Beaujolais' })).toBeInTheDocument();
 
     // Confirmation : le voyage disparaît et son lien n'existe plus.
     await user.click(within(we).getByRole('button', { name: 'Supprimer' }));
@@ -46,8 +56,8 @@ describe('Page de gestion des voyages (#/x/<clé>)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
     expect(await screen.findByText('1 voyage')).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('article', { name: 'WE dans le Beaujolais' })).not.toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'Anniversaire' })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: 'WE dans le Beaujolais' })).not.toBeInTheDocument();
+    expect(screen.getByRole('row', { name: 'Anniversaire' })).toBeInTheDocument();
     expect(await api.getTripPreview(code)).toBeNull();
 
     // Suppression d'un utilisateur après confirmation : Zoé était seule dans
@@ -60,7 +70,7 @@ describe('Page de gestion des voyages (#/x/<clé>)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
     expect(await screen.findByText('0 voyage')).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Zoé' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('article', { name: 'Anniversaire' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: 'Anniversaire' })).not.toBeInTheDocument();
 
     // L'adresse est mémorisée jusqu'à la déconnexion.
     await user.click(screen.getByRole('button', { name: 'Se déconnecter' }));

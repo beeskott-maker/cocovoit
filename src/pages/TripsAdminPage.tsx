@@ -158,32 +158,58 @@ export function TripsAdminPage({ session = false }: { session?: boolean }) {
         )}
         {!trips && !error && <Loading />}
         {trips?.length === 0 && <p className="body-large empty">Aucun voyage pour l'instant.</p>}
-        {trips?.map((trip) => (
-          <article key={trip.code} className="admin-trip" aria-label={trip.name}>
-            <div className="admin-trip__infos">
-              <h2 className="title-large">{trip.name}</h2>
-              <p className="body-medium">{formatTripDates(trip.startsOn, trip.endsOn)}</p>
-              {trip.destination && <p className="body-medium">{trip.destination}</p>}
-              <p className="body-medium">
-                {plural(trip.participants, 'participant')} · {plural(trip.cars, 'voiture')} · créé le{' '}
-                {createdFormat.format(new Date(trip.createdAt))}
-              </p>
-            </div>
-            <div className="admin-trip__actions">
-              <button
-                type="button"
-                className="btn btn--danger"
-                onClick={() => setConfirming(trip)}
-                disabled={busyCode === trip.code}
-              >
-                Supprimer
-              </button>
-              <Link className="btn btn--outline" to={`/j/${trip.code}`}>
-                Ouvrir
-              </Link>
-            </div>
-          </article>
-        ))}
+        {trips && trips.length > 0 && (
+          <div className="admin-table-wrap">
+            <table className="admin-table body-medium">
+              <thead>
+                <tr>
+                  <th scope="col">Voyage</th>
+                  <th scope="col">Dates</th>
+                  <th scope="col">Destination</th>
+                  <th scope="col" className="admin-table__num">
+                    Participants
+                  </th>
+                  <th scope="col" className="admin-table__num">
+                    Voitures
+                  </th>
+                  <th scope="col">Créé le</th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {trips.map((trip) => (
+                  <tr key={trip.code} aria-label={trip.name}>
+                    <th scope="row" className="admin-table__name">
+                      {trip.name}
+                    </th>
+                    <td>{formatTripDates(trip.startsOn, trip.endsOn)}</td>
+                    <td className="admin-table__wrap">{trip.destination || '—'}</td>
+                    <td className="admin-table__num">{trip.participants}</td>
+                    <td className="admin-table__num">{trip.cars}</td>
+                    <td>{createdFormat.format(new Date(trip.createdAt))}</td>
+                    <td>
+                      <div className="admin-table__actions">
+                        <Link className="btn btn--outline" to={`/j/${trip.code}`}>
+                          Ouvrir
+                        </Link>
+                        <button
+                          type="button"
+                          className="btn btn--danger"
+                          onClick={() => setConfirming(trip)}
+                          disabled={busyCode === trip.code}
+                        >
+                          Supprimer
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         {users && (
           <section className="admin-users" aria-labelledby="admin-users-title">
             <div className="admin-users__title">

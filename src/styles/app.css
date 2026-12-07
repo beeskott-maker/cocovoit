@@ -2949,3 +2949,89 @@ body::before {
   flex-direction: column;
   gap: 4px;
 }
+
+/* --- Page de gestion : largeur ordinateur, voyages en tableau --- */
+.app:has(.admin-list) {
+  max-width: none;
+}
+.app:has(.admin-list) .page-title,
+.admin-list {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+}
+.admin-table-wrap {
+  position: relative; /* garde le libellé « Actions » (sr-only) dans la zone qui défile */
+  overflow-x: auto;
+  border: 2px solid #d9cff7;
+  border-radius: 24px;
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--on-surface);
+}
+.admin-table th,
+.admin-table td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.admin-table thead th {
+  font-weight: 600;
+  color: var(--on-surface-variant);
+  background: var(--surface);
+  border-bottom: 2px solid #d9cff7;
+}
+.admin-table tbody tr + tr {
+  border-top: 1px solid #ece6fb;
+}
+.admin-table tbody tr:hover {
+  background: var(--surface);
+}
+.admin-table .admin-table__name {
+  font-weight: 600;
+  white-space: normal;
+  min-width: 160px;
+}
+.admin-table .admin-table__wrap {
+  white-space: normal;
+  min-width: 180px;
+}
+.admin-table .admin-table__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.admin-table__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.admin-table__actions .btn {
+  width: auto;
+  height: 36px;
+}
+@media (min-width: 720px) {
+  .app:has(.admin-list) .page-title {
+    padding-top: 24px;
+  }
+  .admin-list > .btn--primary {
+    align-self: flex-start;
+    width: auto;
+    padding: 0 24px;
+  }
+  .admin-users {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  }
+  .admin-users__title {
+    grid-column: 1 / -1;
+  }
+}
+.admin-table tr > :first-child {
+  padding-left: 16px;
+}
+.admin-table tr > :last-child {
+  padding-right: 16px;
+}
